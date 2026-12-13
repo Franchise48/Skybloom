@@ -6,45 +6,35 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: true
+  contents: write
 
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Unzip latest game package
+      - name: Unzip and publish to gh-pages branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -e
           mkdir -p _site _tmp
-          ZIPFILE=$(git log -n 1 --diff-filter=AM --name-only --pretty=format: -- 'skybloom-chronicles-android*.zip' | head -n 1)
-          if [ -z "$ZIPFILE" ] || [ ! -f "$ZIPFILE" ]; then
-            ZIPFILE=$(ls -1 skybloom-chronicles-android*.zip | tail -n 1)
-          fi
-          echo "Deploying: $ZIPFILE"
+          ZIPFILE=$(ls -1 skybloom-chronicles-android*.zip | tail -n 1)
+          echo "Unzipping: $ZIPFILE"
           unzip -o "$ZIPFILE" -d _tmp
           if [ -d "_tmp/skybloom-chronicles-android" ]; then
             cp -r _tmp/skybloom-chronicles-android/. _site/
           else
             cp -r _tmp/. _site/
           fi
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: '_site'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          rm -rf _site/.github _site/.git _site/.gitignore
+          touch _site/.nojekyll
+          cd _site
+          git init
+          git checkout -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy Skybloom Chronicles"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
