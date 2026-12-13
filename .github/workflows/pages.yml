@@ -23,12 +23,22 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Unzip latest game package
         run: |
           mkdir -p _site _tmp
-          ZIPFILE=$(ls -t skybloom-chronicles-android*.zip | head -n 1)
+          ZIPFILE=$(git log -n 1 --diff-filter=AM --name-only --pretty=format: -- 'skybloom-chronicles-android*.zip' | head -n 1)
+          if [ -z "$ZIPFILE" ] || [ ! -f "$ZIPFILE" ]; then
+            ZIPFILE=$(ls -1 skybloom-chronicles-android*.zip | tail -n 1)
+          fi
+          echo "Deploying: $ZIPFILE"
           unzip -o "$ZIPFILE" -d _tmp
-          cp -r _tmp/skybloom-chronicles-android/. _site/
+          if [ -d "_tmp/skybloom-chronicles-android" ]; then
+            cp -r _tmp/skybloom-chronicles-android/. _site/
+          else
+            cp -r _tmp/. _site/
+          fi
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
