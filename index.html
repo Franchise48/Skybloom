@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b1322" />
+  <title>Skybloom Chronicles — HD-2D Action RPG</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/game.css?v=20.0.0" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+
+  <!-- Android App Title / Splash Screen -->
+  <div id="title-screen" role="dialog" aria-label="Skybloom Chronicles Title Screen">
+    <div class="title-card">
+      <div class="flex justify-center mb-2">
+        <img src="./icons/icon-192.png" alt="Skybloom Chronicles Emblem" class="w-16 h-16 rounded-xl border border-amber-400/50 shadow-lg" style="image-rendering: pixelated;" />
+      </div>
+      <div class="mb-2"><span id="pwa-status-badge" class="pwa-badge">Android App Edition</span></div>
+      <h1 class="text-2xl font-rpg font-black tracking-wide text-amber-200 drop-shadow">Skybloom Chronicles</h1>
+      <p class="text-[11px] text-slate-300 mt-1 mb-4">HD-2D Co-op Action &amp; Farming RPG · 10 Floating Islands · 4 Chapters</p>
+      <div id="title-save-summary" class="hidden mb-3 px-3 py-1.5 rounded-lg bg-slate-950/75 border border-amber-400/30 text-[11px] font-semibold text-amber-200"></div>
+      <div class="flex flex-col gap-2">
+        <button id="btn-title-play" type="button" class="w-full py-2.5 ro-btn-gold font-rpg font-extrabold text-sm tracking-wider uppercase shadow-lg">Start New Adventure</button>
+        <button id="btn-title-install" type="button" class="w-full py-2 ro-btn font-rpg font-bold text-xs tracking-wide text-emerald-300 border-emerald-400/40">Install to Android Home Screen</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-title-backup" type="button" class="py-2 ro-btn text-[11px] font-bold text-slate-200">Save Backup</button>
+          <button id="btn-title-new" type="button" class="hidden py-2 ro-btn text-[11px] font-bold text-rose-300 border-rose-400/30">New Game</button>
+        </div>
+      </div>
+      <p class="text-[10px] text-slate-400 mt-3">Landscape fullscreen &amp; screen wake lock engage automatically on play.</p>
+    </div>
+  </div>
+
+  <!-- Save Backup / Transfer Modal -->
+  <div id="save-backup-modal" class="fixed inset-0 z-[70] hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="ro-panel w-full max-w-md max-h-[88vh] overflow-y-auto p-4 rounded-xl border border-amber-400/40">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-bold text-sm text-amber-200">Save Backup &amp; Transfer</h2>
+        <button id="btn-backup-close" type="button" class="ro-btn px-2 py-0.5 text-xs">✕</button>
+      </div>
+      <p id="backup-status-msg" class="text-[11px] text-slate-300 mb-2">Copy your save code or paste one to restore progress.</p>
+      <textarea id="save-code-textarea" rows="4" class="w-full rounded bg-slate-950/90 border border-amber-400/30 p-2 text-[10px] font-mono text-amber-100 mb-3" placeholder="Paste Base64 save code here..."></textarea>
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btn-copy-save-code" type="button" class="py-1.5 ro-btn-gold text-[11px] font-bold">Copy Code</button>
+        <button id="btn-import-save-code" type="button" class="py-1.5 ro-btn text-[11px] font-bold text-emerald-300">Import</button>
+        <button id="btn-download-save-json" type="button" class="py-1.5 ro-btn text-[11px] font-bold text-sky-300">Export .JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D HD-2D Diorama Viewport -->
+  <div id="game-container" aria-label="Skybloom Chronicles Octopath HD-2D World"></div>
+  <div class="hd2d-tiltshift-top"></div>
+  <div class="hd2d-tiltshift-bot"></div>
+  <div class="hd2d-vignette"></div>
+  <div id="floating-layer" aria-hidden="true"></div>
+
+  <!-- Tappable In-World Contextual Interaction Prompt -->
+  <button id="interact-prompt" type="button" class="hidden ro-btn-gold px-3 py-1.5 flex items-center gap-1.5 text-[11px] font-extrabold shadow-lg">
+    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+    <span id="interact-text">Tap · Elder Bram</span>
+  </button>
+
+  <!-- Photo Mode Exit -->
+  <button id="btn-exit-photo" type="button" class="fixed top-3 right-3 z-40 hidden ro-btn px-3 py-1.5 text-xs font-rpg font-bold tracking-wider items-center gap-1.5">
+    <svg class="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+    <span>Exit Photo</span>
+  </button>
+
+  <!-- MOBILE-FIRST TRANSLUCENT HUD -->
+  <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden">
+    <!-- TOP-LEFT: Compact Unified Party Frame + Single-Line Resource Strip -->
+    <div class="fixed top-2 left-2 flex flex-col gap-1 pointer-events-auto w-[170px] sm:w-[228px]">
+      <div class="ro-glass p-1.5 sm:p-2 space-y-1">
+        <div class="flex items-center gap-1.5">
+          <div class="relative shrink-0">
+            <canvas id="hud-p1-portrait" width="48" height="48" class="w-8 h-8 sm:w-9 sm:h-9 rounded border border-amber-300/55 bg-slate-950/75" style="image-rendering: pixelated;"></canvas>
+            <span id="lvl-badge" class="absolute -bottom-1 -right-1 px-1 min-w-[14px] h-[13px] rounded bg-amber-400 text-[8px] font-black text-slate-950 flex items-center justify-center shadow">1</span>
+          </div>
+          <div class="flex-1 min-w-0 space-y-0.5">
+            <div class="flex items-center justify-between text-[9px] sm:text-[10px] leading-none">
+              <span class="font-rpg font-bold text-emerald-300">Rowan</span>
+              <span id="p1-weapon-tag" class="text-[8px] sm:text-[9px] text-amber-200/80 truncate max-w-[66px] sm:max-w-[85px]">Iron Blade</span>
+            </div>
+            <div class="flex items-center gap-1 text-[8px]">
+              <div class="ro-gauge flex-1 h-1.5"><div id="p1-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-300 transition-all" style="width:100%"></div></div>
+              <span id="p1-hp-txt" class="tabular-nums font-bold w-9 text-right text-slate-100">100/100</span>
+            </div>
+            <div class="flex items-center gap-1 text-[8px]">
+              <div class="ro-gauge flex-1 h-1"><div id="p1-mp-bar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-300 transition-all" style="width:100%"></div></div>
+              <span id="p1-mp-txt" class="tabular-nums font-semibold w-9 text-right text-sky-200">40/40</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="p2-status-card" type="button" class="w-full text-left flex items-center gap-1.5 pt-1 border-t border-white/10 active:opacity-80" title="Tap to toggle Lyra AI Partner">
+          <canvas id="hud-p2-portrait" width="48" height="48" class="w-6 h-6 sm:w-7 sm:h-7 rounded border border-sky-300/45 bg-slate-950/75 shrink-0" style="image-rendering: pixelated;"></canvas>
+          <div class="flex-1 min-w-0 space-y-0.5">
+            <div class="flex items-center justify-between text-[9px] leading-none">
+              <span class="font-rpg font-bold text-sky-300">Lyra <span id="p2-mode-tag" class="font-sans px-1 rounded bg-sky-500/25 text-[7px] text-sky-200">AI</span></span>
+              <span id="p2-weapon-tag" class="text-[8px] text-amber-200/75 truncate max-w-[60px] sm:max-w-[76px]">Oak Staff</span>
+            </div>
+            <div class="flex items-center gap-1 text-[8px]">
+              <div class="ro-gauge flex-1 h-1.5"><div id="p2-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-300 transition-all" style="width:100%"></div></div>
+              <span id="p2-hp-txt" class="tabular-nums font-bold w-9 text-right text-slate-200">85/85</span>
+            </div>
+            <div class="flex items-center gap-1 text-[8px]">
+              <div class="ro-gauge flex-1 h-1"><div id="p2-mp-bar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-300 transition-all" style="width:100%"></div></div>
+              <span id="p2-mp-txt" class="tabular-nums font-semibold w-9 text-right text-sky-200">60/60</span>
+            </div>
+          </div>
+        </button>
+
+        <div class="ro-gauge w-full h-1"><div id="xp-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-200 transition-all duration-300" style="width:0%"></div></div>
+      </div>
+
+      <div class="ro-glass px-2 py-0.5 flex items-center justify-between text-[9px] sm:text-[10px] font-bold">
+        <div class="flex items-center gap-1.5">
+          <span class="text-amber-300 tabular-nums"><span class="font-rpg text-amber-400">Z</span> <span id="coins-val">40</span></span>
+          <span class="text-cyan-300 tabular-nums">◆<span id="shard-val">0</span></span>
+          <span class="text-orange-300 tabular-nums">●<span id="core-val">0</span></span>
+        </div>
+        <div class="flex items-center gap-1 text-[8px] sm:text-[9px] text-slate-200/90 font-semibold">
+          <span id="day-badge">D1</span>
+          <span class="text-amber-300/40">·</span>
+          <span id="zone-badge" class="text-amber-200 truncate max-w-[54px] sm:max-w-none">Sanctuary</span>
+        </div>
+      </div>
+
+      <div id="boost-pill" class="hidden ro-glass px-2 py-0.5 items-center justify-center gap-1.5 text-[9px] font-extrabold text-amber-200 border-amber-300/70">
+        <span>✦ BOND 2×</span><span id="boost-timer">12s</span>
+      </div>
+      <button type="button" onclick="window.SkybloomWorldFX && SkybloomWorldFX.cycleWeather()" class="ro-glass px-2 py-0.5 flex items-center justify-between text-[9px] font-semibold text-sky-200/95">
+        <span id="season-badge" class="text-emerald-200 mr-1.5">🌸 Spring D1/7</span><span id="weather-badge">Day · ☀ Clear</span>
+        <span class="text-[8px] text-amber-300/80 ml-1">Tap</span>
+      </button>
+      <button type="button" onclick="window.SkybloomEngineV5 && SkybloomEngineV5.cycleQuality()" class="ro-glass px-2 py-0.5 flex items-center justify-between text-[8px] font-mono text-emerald-200/90">
+        <span id="engine-perf-readout">60 FPS · AUTO</span>
+        <span class="text-amber-300/80 ml-1">GFX</span>
+      </button>
+      <button id="tavern-night-pill" type="button" onclick="openModal('relations-modal')" class="hidden ro-glass px-2 py-0.5 items-center justify-between text-[8px] font-bold text-rose-200 border-rose-400/55">
+        <span>🍷 Tavern Night · Sunmeadow</span>
+      </button>
+      <div id="sky-event-banner" class="hidden ro-glass px-2 py-0.5 text-[8px] font-bold text-amber-200 border-amber-400/60"></div>
+      <button id="bp-pill" type="button" onclick="window.SkybloomJobs && SkybloomJobs.armBoost()" class="ro-glass px-2 py-0.5 text-[9px] font-extrabold text-amber-200 border-amber-400/40">⚡ BP ◆◇◇</button>
+      <div id="city-hud" class="hidden ro-glass px-2 py-1 items-center justify-between gap-2 text-[9px] font-extrabold text-amber-200 border-amber-400/65"><span>🏰 PORT AURELIA</span><button type="button" onclick="SkybloomCity.leavePortAurelia()" class="px-1.5 py-0.5 rounded bg-sky-400 text-slate-950 text-[8px] font-black">FLY HOME</button></div>
+      <div id="mine-hud" class="hidden ro-glass px-2 py-1 items-center justify-between gap-1.5 text-[9px] font-extrabold text-purple-200 border-purple-400/60">
+        <span id="mine-hud-text">⛏ DEPTHS FL.1</span>
+        <div class="flex gap-1"><button type="button" onclick="SkybloomRegions.descendNext()" class="px-1.5 py-0.5 rounded bg-emerald-500/80 text-slate-950 text-[8px] font-black">NEXT</button><button type="button" onclick="SkybloomRegions.exitToSurface()" class="px-1.5 py-0.5 rounded bg-sky-500/80 text-slate-950 text-[8px] font-black">UP</button></div>
+      </div>
+      <div id="rift-hud" class="hidden ro-glass px-2 py-1 items-center justify-between gap-2 text-[9px] font-extrabold text-purple-200 border-purple-400/60">
+        <span id="rift-hud-text">RIFT FL.1</span>
+        <button type="button" onclick="SkybloomRift.exitRift()" class="px-1.5 py-0.5 rounded bg-rose-500/80 text-white text-[8px] font-bold">EXIT</button>
+      </div>
+    </div>
+
+    <!-- TOP-RIGHT: Tap-Sized Command Dock + Quest Pill (Mobile-Safe, Zero Overlap) + Collapsible Minimap -->
+    <div class="fixed top-2 right-2 flex flex-col items-end gap-1.5 pointer-events-auto max-w-[52vw] sm:max-w-none">
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="SkybloomSchedules.openHubMenu()" class="ro-btn-gold h-[36px] px-3 flex items-center justify-center gap-1.5 text-[11px] font-rpg font-extrabold shadow-lg" aria-label="Open Game Menu">
+          <span>☰</span><span>MENU</span>
+        </button>
+        <button id="btn-relations" type="button" class="ro-btn w-[36px] h-[36px] flex items-center justify-center text-sm text-rose-400 border-rose-400/55" aria-label="Villagers & Romance">♥</button>
+        <button id="btn-mount-toggle" type="button" class="ro-btn w-[36px] h-[36px] flex items-center justify-center text-sm text-cyan-300" aria-label="Toggle Mount">⚡</button>
+        <button id="btn-mute" type="button" class="ro-btn w-[36px] h-[36px] flex items-center justify-center" aria-label="Mute Audio">
+          <svg id="icon-sound-on" class="w-4 h-4 text-amber-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+      </div>
+
+      <!-- Compact Quest Pill right below top-right dock on mobile (or centered on larger screens) -->
+      <button id="btn-journal" type="button" class="ro-glass hover:brightness-115 transition px-2.5 py-1 flex items-center gap-1.5 text-left max-w-[180px] sm:max-w-[260px]">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0 shadow-[0_0_6px_#fcd34d]"></span>
+        <span class="text-[9px] font-rpg font-bold text-amber-300 whitespace-nowrap" id="quest-label">Q1/5</span>
+        <span class="text-[10px] text-slate-100 truncate" id="quest-text">Harvest 3 crops &amp; Forge</span>
+      </button>
+
+      <!-- Collapsible Radar Minimap (Collapsed by default on phones, tap + to expand) -->
+      <div class="ro-glass overflow-hidden w-[114px] sm:w-[124px]">
+        <div class="px-2 py-0.5 flex items-center justify-between text-[9px] border-b border-white/10">
+          <span class="font-rpg font-bold text-amber-200/90 tracking-wider">MAP</span>
+          <div class="flex items-center gap-1 text-slate-300">
+            <button id="btn-cam-preset" type="button" onclick="window.SkybloomEngine && SkybloomEngine.cycleCamera()" class="hover:text-amber-300 px-0.5 text-[10px]" title="Camera: HD-2D" aria-label="Cycle Camera View">🎥</button>
+            <button id="btn-cam-left" type="button" class="hover:text-amber-300 px-0.5" aria-label="Orbit Left">↺</button>
+            <button id="btn-cam-right" type="button" class="hover:text-amber-300 px-0.5" aria-label="Orbit Right">↻</button>
+            <button id="btn-toggle-map" type="button" class="hover:text-amber-300 px-0.5 font-bold" aria-label="Toggle Minimap">+</button>
+          </div>
+        </div>
+        <div id="minimap-body" class="hidden sm:flex p-1 items-center justify-center">
+          <canvas id="minimap-canvas" width="114" height="86" class="rounded-sm opacity-90"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOP-CENTER: MVP Boss Health Bar (Appears cleanly when fighting MVP Boss) -->
+    <div class="fixed top-[102px] sm:top-2.5 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <div id="boss-bar-wrap" class="hidden ro-glass px-3 py-1.5 w-[86vw] sm:w-[340px]">
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] mb-1">
+          <div class="flex items-center gap-1.5">
+            <span class="px-1 py-0.2 text-[8px] font-black uppercase bg-rose-600 text-white rounded">MVP</span>
+            <span id="boss-name-label" class="font-rpg font-bold text-rose-200">Blighted Warden</span>
+          </div>
+          <span id="boss-hp-text" class="font-bold text-amber-100 tabular-nums text-[10px]">260 / 260</span>
+        </div>
+        <div class="ro-gauge w-full h-2">
+          <div id="boss-hp-fill" class="h-full bg-gradient-to-r from-rose-700 via-red-500 to-amber-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM-CENTER: Ultra-Compact Consumables & Seed Quick-Belt -->
+    <div id="bottom-hud" class="fixed bottom-2.5 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <div class="ro-glass p-1 flex items-center gap-1">
+        <button id="btn-use-stew" type="button" class="hot-slot !w-[38px] !h-[38px]" aria-label="Hearth Stew">
+          <svg class="w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6v2l1 2v2c2.5 1.5 4 4 4 7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5c0-3 1.5-5.5 4-7V7l1-2V3z"/></svg>
+          <span id="inv-stew" class="absolute bottom-0 right-1 text-[9px] font-black text-white">1</span>
+        </button>
+
+        <button id="btn-use-tonic" type="button" class="hot-slot !w-[38px] !h-[38px]" aria-label="Aether Tonic">
+          <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6v2l1 2v2c2.5 1.5 4 4 4 7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5c0-3 1.5-5.5 4-7V7l1-2V3z"/></svg>
+          <span id="inv-tonic" class="absolute bottom-0 right-1 text-[9px] font-black text-white">1</span>
+        </button>
+
+        <button id="btn-cycle-seed" type="button" class="hot-slot !w-[48px] !h-[38px] px-1" aria-label="Switch Seed">
+          <span id="seed-icon" class="text-sm leading-none">🥕</span>
+          <span id="seed-cost" class="text-[8px] font-bold text-emerald-300 mt-0.5">0Z ▾</span>
+        </button>
+
+        <button id="btn-cycle-dual" type="button" class="hot-slot !w-[38px] !h-[38px] text-[10px] font-bold text-amber-200" aria-label="Switch Dual Tech">
+          <span class="text-xs leading-none">⇄</span>
+          <span class="text-[7px] text-amber-300/80 uppercase">Tech</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ANDROID MOBILE TOUCH CONTROLS: Left Virtual Analog Stick + Right Ergonomic Action Arc -->
+    <div id="touch-controls" class="fixed inset-x-2.5 sm:inset-x-5 bottom-14 sm:bottom-4 z-25 pointer-events-none flex items-end justify-between">
+      <!-- Left Thumb: Smooth 360° Floating Virtual Analog Joystick -->
+      <div id="joy-zone" class="pointer-events-auto">
+        <div id="joy-base">
+          <span class="absolute top-1.5 left-1/2 -translate-x-1/2 text-[8px] text-amber-200/45">▲</span>
+          <span class="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[8px] text-amber-200/45">▼</span>
+          <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[8px] text-amber-200/45">◀</span>
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[8px] text-amber-200/45">▶</span>
+          <div id="joy-knob"></div>
+        </div>
+      </div>
+
+      <!-- Right Thumb: Ergonomic Action Arc (Attack, Jump, Dash, Dual Tech, Context Act, Lyra Bolt) -->
+      <div class="pointer-events-auto relative w-[184px] h-[174px]">
+        <!-- Primary Big Attack / 3-Hit Combo Orb -->
+        <button id="slot-slash" type="button" class="m-orb m-orb-primary absolute bottom-0 right-0 w-[68px] h-[68px]" aria-label="Attack Combo">
+          <svg class="w-7 h-7 text-emerald-200 drop-shadow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/></svg>
+          <span class="text-[9px] font-rpg font-extrabold tracking-wider text-amber-100 mt-0.5">ATK</span>
+          <div id="cd-slash" class="cd-overlay"></div>
+        </button>
+
+        <!-- Dedicated Prominent JUMP Orb -->
+        <button id="btn-touch-jump" type="button" class="m-orb m-orb-jump absolute bottom-1 right-[76px] w-[54px] h-[54px]" aria-label="Jump">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+          <span class="text-[9px] font-rpg font-black tracking-wider leading-none">JUMP</span>
+        </button>
+
+        <!-- Dynamic Context ACT / Farm / Talk Orb -->
+        <button id="btn-touch-act" type="button" class="m-orb m-orb-act absolute bottom-[62px] right-[124px] w-[52px] h-[52px]" aria-label="Interact or Farm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>
+          <span id="touch-act-label" class="text-[8px] font-rpg font-extrabold tracking-wider leading-none mt-0.5">ACT</span>
+        </button>
+
+        <!-- Co-op Dual Tech Orb -->
+        <button id="slot-dual" type="button" class="m-orb m-orb-dual absolute bottom-[68px] right-[62px] w-[54px] h-[54px] px-1" aria-label="Cast Dual Tech">
+          <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="active-dual-label" class="text-[7px] font-rpg font-bold text-amber-100 truncate w-full text-center mt-0.5">Cyclone</span>
+          <div id="cd-dual" class="cd-overlay"></div>
+        </button>
+
+        <!-- Evade Dash Orb -->
+        <button id="slot-dash" type="button" class="m-orb absolute bottom-[76px] right-1 w-[48px] h-[48px]" aria-label="Evade Dash">
+          <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M13 4v6h6"/><path d="M4 20L19 5"/></svg>
+          <span class="text-[7px] font-rpg font-bold text-amber-100">DASH</span>
+          <div id="cd-dash" class="cd-overlay"></div>
+        </button>
+
+        <!-- Lyra Arcane Bolt Orb -->
+        <button id="slot-cast" type="button" class="m-orb m-orb-cast absolute bottom-[128px] right-[16px] w-[42px] h-[42px]" aria-label="Lyra Arcane Bolt">
+          <svg class="w-4 h-4 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span class="text-[7px] font-rpg font-bold text-sky-200">BOLT</span>
+          <div id="cd-cast" class="cd-overlay"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-35 pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toast-inner" class="ro-glass px-3.5 py-1 text-xs font-semibold text-amber-100 whitespace-nowrap"></div>
+  </div>
+
+  <!-- Cutscene Dialogue -->
+  <div id="cutscene-box" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 hidden w-[92vw] max-w-xl">
+    <div class="ro-panel p-3.5 flex items-center gap-3">
+      <canvas id="cutscene-portrait" width="48" height="48" class="w-12 h-12 rounded border border-amber-300/70 bg-slate-950 shrink-0" style="image-rendering: pixelated;"></canvas>
+      <div class="flex-1 min-w-0">
+        <div id="cutscene-speaker" class="font-rpg font-bold text-amber-300 text-xs tracking-wider uppercase">Elder Bram</div>
+        <p id="cutscene-text" class="text-xs text-slate-100 mt-0.5 leading-relaxed"></p>
+      </div>
+      <button id="btn-cutscene-next" type="button" class="ro-btn-gold px-3.5 py-1.5 font-rpg font-extrabold text-xs shrink-0">Next ▸</button>
+    </div>
+  </div>
+
+
+
+  <!-- STATUS MODAL [C] -->
+  <div id="status-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="ro-panel max-w-lg w-full max-h-[88vh] overflow-y-auto">
+      <div class="ro-titlebar px-4 py-2 flex items-center justify-between">
+        <h2 class="text-xs font-rpg font-bold text-amber-200 tracking-wider uppercase">Party Attributes &amp; Build</h2>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-bold">Stat Pts: <span id="stat-pts-val">3</span></span>
+          <button id="btn-close-status" type="button" class="ro-btn w-6 h-6 flex items-center justify-center text-[10px]" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div id="stat-rows" class="space-y-1.5"></div>
+        <div class="bg-slate-950/60 border border-white/10 rounded p-3 space-y-1.5">
+          <div class="text-[10px] font-rpg font-bold uppercase tracking-widest text-amber-300 border-b border-white/10 pb-1">Combat Parameters</div>
+          <div class="flex justify-between"><span class="text-slate-400">Rowan Blade ATK</span><span id="der-atk" class="font-bold text-emerald-300 tabular-nums">28</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Lyra Arcane MATK</span><span id="der-matk" class="font-bold text-sky-300 tabular-nums">26</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Party Defense</span><span id="der-def" class="font-bold text-amber-200 tabular-nums">12%</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Critical Chance</span><span id="der-crit" class="font-bold text-rose-300 tabular-nums">18%</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Move Agility</span><span id="der-spd" class="font-bold text-cyan-300 tabular-nums">10.4</span></div>
+        </div>
+      </div>
+      <div class="px-4 pb-3.5">
+        <button id="btn-status-done" type="button" class="w-full py-2 ro-btn-gold font-rpg font-extrabold text-xs uppercase">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SKILLS MODAL [K] -->
+  <div id="skills-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="ro-panel max-w-2xl w-full max-h-[86vh] overflow-y-auto">
+      <div class="ro-titlebar px-4 py-2 flex items-center justify-between sticky top-0 z-10">
+        <h2 class="text-xs font-rpg font-bold text-amber-200 tracking-wider uppercase">Job Skill Trees &amp; Dual Techs</h2>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[10px] font-bold">SP: <span id="sp-val">1</span></span>
+          <button id="btn-close-skills" type="button" class="ro-btn w-6 h-6 flex items-center justify-center text-[10px]" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-slate-950/55 border border-emerald-400/30 rounded p-3">
+            <div class="text-[10px] font-rpg font-bold text-emerald-300 uppercase tracking-wider mb-2">Rowan · Rune Swordsman</div>
+            <div id="tree-rowan" class="space-y-1.5"></div>
+          </div>
+          <div class="bg-slate-950/55 border border-sky-400/30 rounded p-3">
+            <div class="text-[10px] font-rpg font-bold text-sky-300 uppercase tracking-wider mb-2">Lyra · High Arcanist</div>
+            <div id="tree-lyra" class="space-y-1.5"></div>
+          </div>
+        </div>
+        <div class="bg-slate-950/55 border border-amber-300/30 rounded p-3">
+          <div class="text-[10px] font-rpg font-bold text-amber-300 uppercase tracking-wider mb-2">Co-op Dual Techs</div>
+          <div id="tree-dual" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+        </div>
+        <button id="btn-skills-done" type="button" class="w-full py-2 ro-btn-gold font-rpg font-extrabold text-xs uppercase">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORGE MODAL [B] -->
+  <div id="camp-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="ro-panel max-w-2xl w-full max-h-[86vh] overflow-y-auto">
+      <div class="ro-titlebar px-4 py-2 flex items-center justify-between sticky top-0 z-10">
+        <h2 class="text-xs font-rpg font-bold text-amber-200 tracking-wider uppercase">Elder Bram · Sanctuary Forge</h2>
+        <button id="btn-close-camp" type="button" class="ro-btn w-6 h-6 flex items-center justify-center text-[10px]" aria-label="Close">✕</button>
+      </div>
+      <div class="p-4">
+        <div class="flex items-center gap-3 pb-3 mb-3 border-b border-white/10">
+          <canvas id="bram-portrait" width="48" height="48" class="w-11 h-11 rounded border border-amber-300/70 bg-slate-950 shrink-0" style="image-rendering: pixelated;"></canvas>
+          <p class="text-xs text-slate-200 italic">"Bring Aether Shards and Sunstone Cores dropped by foes. I'll forge masterwork arms and farming relics."</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+          <div class="bg-slate-950/55 border border-white/10 rounded p-3 space-y-2 text-xs">
+            <div class="font-rpg font-bold text-amber-300 uppercase text-[10px]">Equipment &amp; Relics</div>
+            <div class="flex items-center justify-between"><div><div class="font-bold text-emerald-300" id="upg-blade-name">Skyfire Blade</div><div class="text-[10px] text-slate-400">Rowan's Weapon</div></div><button id="btn-upg-blade" type="button" class="ro-btn-gold px-2.5 py-1 text-[10px] font-bold">60Z</button></div>
+            <div class="flex items-center justify-between border-t border-white/10 pt-1.5"><div><div class="font-bold text-sky-300" id="upg-staff-name">Starlight Rod</div><div class="text-[10px] text-slate-400">Lyra's Staff</div></div><button id="btn-upg-staff" type="button" class="ro-btn-gold px-2.5 py-1 text-[10px] font-bold">60Z</button></div>
+            <div class="flex items-center justify-between border-t border-white/10 pt-1.5"><div><div class="font-bold text-amber-200" id="upg-armor-name">Aether Cloaks</div><div class="text-[10px] text-slate-400">+30 Max HP</div></div><button id="btn-upg-armor" type="button" class="ro-btn-gold px-2.5 py-1 text-[10px] font-bold">75Z</button></div>
+            <div class="flex items-center justify-between border-t border-white/10 pt-1.5"><div><div class="font-bold text-cyan-300" id="upg-relic-name">Aether Watering Can</div><div class="text-[10px] text-slate-400">3×3 Farm AoE</div></div><button id="btn-upg-relic" type="button" class="ro-btn-gold px-2.5 py-1 text-[10px] font-bold">2◆ 50Z</button></div>
+          </div>
+          <div class="bg-slate-950/55 border border-white/10 rounded p-3 space-y-2 text-xs">
+            <div class="font-rpg font-bold text-amber-300 uppercase text-[10px]">Alchemy &amp; Satchel</div>
+            <div class="text-[11px] flex flex-wrap gap-2 bg-slate-900/70 p-2 rounded border border-white/10">
+              <span>🥕 <strong id="bag-carrot">0</strong></span><span>🍓 <strong id="bag-berry">0</strong></span>
+              <span>🌸 <strong id="bag-starflower">0</strong></span><span>🎃 <strong id="bag-pumpkin">0</strong></span>
+              <span class="text-cyan-300">◆ <strong id="bag-shards">0</strong></span><span class="text-orange-300">● <strong id="bag-cores">0</strong></span>
+            </div>
+            <div class="flex items-center justify-between"><div><div class="font-bold text-emerald-300">Hearth Stew (+45 HP)</div><div class="text-[10px] text-slate-400">1 Skyroot or 20Z</div></div><button id="btn-cook-stew" type="button" class="ro-btn px-2.5 py-1 text-[10px] font-bold text-emerald-300">Cook</button></div>
+            <div class="flex items-center justify-between border-t border-white/10 pt-1.5"><div><div class="font-bold text-sky-300">Aether Tonic (+35 SP)</div><div class="text-[10px] text-slate-400">1 Berry or 25Z</div></div><button id="btn-cook-tonic" type="button" class="ro-btn px-2.5 py-1 text-[10px] font-bold text-sky-300">Brew</button></div>
+            <button id="btn-sell-crops" type="button" class="w-full py-1.5 ro-btn text-amber-200 text-xs font-bold">Sell Crops (<span id="sell-value">0</span> Zeny)</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-white/10">
+          <button id="btn-rest-save" type="button" class="ro-btn px-3.5 py-1.5 text-xs font-bold text-sky-200">Rest at Inn (Full HP/SP · Save)</button>
+          <button id="btn-camp-done" type="button" class="ro-btn-gold px-4 py-1.5 font-rpg font-extrabold text-xs uppercase">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JOURNAL MODAL (Main Story Chronicle + Side Quests & Bounties) -->
+  <div id="journal-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="ro-panel max-w-md w-full max-h-[84vh] overflow-y-auto">
+      <div class="ro-titlebar px-4 py-2 flex items-center justify-between sticky top-0 z-10">
+        <h2 class="text-xs font-rpg font-bold text-amber-200 tracking-wider uppercase">Skybloom Chronicle</h2>
+        <button id="btn-close-journal" type="button" class="ro-btn w-6 h-6 flex items-center justify-center text-[10px]" aria-label="Close">✕</button>
+      </div>
+      <div class="p-4">
+        <div class="grid grid-cols-2 gap-1.5 mb-3">
+          <button id="tab-journal-story" type="button" class="ro-btn-gold py-1.5 text-[10px] font-rpg font-extrabold uppercase">Main Story</button>
+          <button id="tab-journal-bounties" type="button" class="ro-btn py-1.5 text-[10px] font-rpg font-bold uppercase">Side Contracts</button>
+        </div>
+        <div id="journal-list" class="space-y-2 text-xs mb-3.5"></div>
+        <div id="journal-bounties" class="hidden space-y-2 text-xs mb-3.5"></div>
+        <button id="btn-journal-done" type="button" class="w-full py-2 ro-btn-gold font-rpg font-extrabold text-xs uppercase">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MERCHANT MIRA'S CARAVAN SHOP MODAL -->
+  <div id="shop-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="ro-panel max-w-md w-full max-h-[86vh] overflow-y-auto">
+      <div class="ro-titlebar px-4 py-2 flex items-center justify-between sticky top-0 z-10">
+        <h2 class="text-xs font-rpg font-bold text-amber-200 tracking-wider uppercase">Mira's Sky-Caravan Market</h2>
+        <button id="btn-close-shop" type="button" class="ro-btn w-6 h-6 flex items-center justify-center text-[10px]" aria-label="Close">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="flex items-center gap-3 pb-2.5 border-b border-white/10">
+          <canvas id="mira-portrait" width="48" height="48" class="w-11 h-11 rounded border border-amber-300/70 bg-slate-950 shrink-0" style="image-rendering: pixelated;"></canvas>
+          <p class="text-[11px] text-slate-200 italic">"Fresh supplies from across the clouds! Stock up on Chrono Fertilizer, XP Tomes, or sell your harvest for top Zeny."</p>
+        </div>
+        <div class="space-y-2 bg-slate-950/55 border border-white/10 rounded p-3">
+          <div class="flex items-center justify-between"><div><div class="font-bold text-emerald-300">Chrono Fertilizer</div><div class="text-[10px] text-slate-400">Instantly ripens all planted/watered crops</div></div><button id="btn-buy-fert" type="button" class="ro-btn-gold px-2.5 py-1 text-[10px] font-bold">35Z</button></div>
+          <div class="flex items-center justify-between border-t border-white/10 pt-2"><div><div class="font-bold text-cyan-300">Aether XP Tome</div><div class="text-[10px] text-slate-400">Grants +120 Party XP immediately</div></div><button id="btn-buy-tome" type="button" class="ro-btn-gold px-2.5 py-1 text-[10px] font-bold">90Z</button></div>
+          <div class="flex items-center justify-between border-t border-white/10 pt-2"><div><div class="font-bold text-amber-200">Phoenix Feather</div><div class="text-[10px] text-slate-400">Full HP/SP restore &amp; revives downed ally</div></div><button id="btn-buy-feather" type="button" class="ro-btn-gold px-2.5 py-1 text-[10px] font-bold">60Z</button></div>
+          <div class="flex items-center justify-between border-t border-white/10 pt-2"><div><div class="font-bold text-rose-300">Hearth Stew (+45 HP)</div><div class="text-[10px] text-slate-400">Adds 1 Stew to Quick-Belt</div></div><button id="btn-shop-stew" type="button" class="ro-btn px-2.5 py-1 text-[10px] font-bold text-emerald-300">20Z</button></div>
+          <div class="flex items-center justify-between border-t border-white/10 pt-2"><div><div class="font-bold text-sky-300">Aether Tonic (+35 SP)</div><div class="text-[10px] text-slate-400">Adds 1 Tonic to Quick-Belt</div></div><button id="btn-shop-tonic" type="button" class="ro-btn px-2.5 py-1 text-[10px] font-bold text-sky-300">25Z</button></div>
+        </div>
+        <button id="btn-shop-sell" type="button" class="w-full py-2 ro-btn text-amber-200 font-bold text-xs">Sell All Harvested Crops (<span id="shop-sell-val">0</span> Zeny)</button>
+        <button id="btn-shop-done" type="button" class="w-full py-2 ro-btn-gold font-rpg font-extrabold text-xs uppercase">Close Market</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SKYGUARD BOUNTY & SIDE-QUEST BOARD MODAL -->
+  <div id="bounty-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="ro-panel max-w-md w-full max-h-[86vh] overflow-y-auto">
+      <div class="ro-titlebar px-4 py-2 flex items-center justify-between sticky top-0 z-10">
+        <h2 class="text-xs font-rpg font-bold text-amber-200 tracking-wider uppercase">Skyguard Contracts · Rank <span id="bounty-rank-val">1</span></h2>
+        <button id="btn-close-bounty" type="button" class="ro-btn w-6 h-6 flex items-center justify-center text-[10px]" aria-label="Close">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="flex items-center gap-3 pb-2.5 border-b border-white/10">
+          <canvas id="gareth-portrait" width="48" height="48" class="w-11 h-11 rounded border border-sky-300/70 bg-slate-950 shrink-0" style="image-rendering: pixelated;"></canvas>
+          <p class="text-[11px] text-slate-200 italic">"The archipelago needs defenders, Rowan. Complete Skyguard contracts across the islands and claim your bounties here."</p>
+        </div>
+        <div id="bounty-list" class="space-y-2"></div>
+        <button id="btn-bounty-done" type="button" class="w-full py-2 ro-btn-gold font-rpg font-extrabold text-xs uppercase">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WAYSTONE FAST-TRAVEL MODAL -->
+  <div id="waystone-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="ro-panel max-w-sm w-full max-h-[88vh] overflow-y-auto">
+      <div class="ro-titlebar px-4 py-2 flex items-center justify-between">
+        <h2 class="text-xs font-rpg font-bold text-cyan-200 tracking-wider uppercase">Aether Waystones · Fast Travel</h2>
+        <button id="btn-close-waystone" type="button" class="ro-btn w-6 h-6 flex items-center justify-center text-[10px]" aria-label="Close">✕</button>
+      </div>
+      <div class="p-4">
+        <p class="text-[11px] text-slate-300 mb-3">Party HP &amp; SP restored! Tap any attuned Waystone to warp across the archipelago.</p>
+        <div id="waystone-list" class="space-y-2 mb-3.5"></div>
+        <button id="btn-waystone-done" type="button" class="w-full py-2 ro-btn-gold font-rpg font-extrabold text-xs uppercase">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TUNER & CONTROLS DRAWER [T] -->
+  <aside id="tuner-panel" class="fixed top-12 right-2.5 z-35 w-68 max-w-[calc(100vw-1.5rem)] ro-panel overflow-hidden hidden">
+    <div class="ro-titlebar px-3 py-1.5 flex items-center justify-between">
+      <h2 class="text-[11px] font-rpg font-bold text-amber-200 uppercase">System &amp; Controls</h2>
+      <button id="btn-close-tuner" type="button" class="ro-btn w-5 h-5 flex items-center justify-center text-[9px]" aria-label="Close">✕</button>
+    </div>
+    <div class="p-3 space-y-2.5 text-[11px]">
+      <div class="flex items-center justify-between bg-slate-950/60 border border-white/10 px-2.5 py-1.5 rounded">
+        <label for="toggle-coop" class="cursor-pointer font-semibold">2-Player Co-op</label>
+        <input id="toggle-coop" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-400 cursor-pointer" />
+      </div>
+      <div class="flex items-center justify-between bg-slate-950/60 border border-white/10 px-2.5 py-1.5 rounded">
+        <label for="toggle-ai-p2" class="cursor-pointer font-semibold">Lyra AI Partner</label>
+        <input id="toggle-ai-p2" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-400 cursor-pointer" />
+      </div>
+      <div>
+        <div class="flex justify-between mb-0.5"><label for="tune-growth" class="text-slate-300">Crop Growth</label><span id="val-growth" class="text-amber-300 font-bold">1.0×</span></div>
+        <input id="tune-growth" type="range" min="0.5" max="3.0" step="0.5" value="1.0" class="w-full cursor-pointer" />
+      </div>
+      <div>
+        <div class="flex justify-between mb-0.5"><label for="tune-speed" class="text-slate-300">Walk Speed</label><span id="val-speed" class="text-amber-300 font-bold">10</span></div>
+        <input id="tune-speed" type="range" min="6" max="18" step="1" value="10" class="w-full cursor-pointer" />
+      </div>
+      <div class="grid grid-cols-3 gap-1">
+        <button type="button" data-theme="meadow" class="theme-btn ro-btn-gold py-1 text-[10px] font-bold">Golden</button>
+        <button type="button" data-theme="peach" class="theme-btn ro-btn py-1 text-[10px] font-bold">Amber</button>
+        <button type="button" data-theme="starry" class="theme-btn ro-btn py-1 text-[10px] font-bold">Moonlit</button>
+      </div>
+      <div class="flex items-center justify-between pt-1.5 border-t border-white/10">
+        <label for="toggle-touch" class="cursor-pointer text-slate-200 font-semibold">On-Screen Touch Pad</label>
+        <input id="toggle-touch" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer" />
+      </div>
+      <div class="flex items-center justify-between">
+        <label for="toggle-taptomove" class="cursor-pointer text-slate-300">Tap Ground to Walk</label>
+        <input id="toggle-taptomove" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer" />
+      </div>
+      <div class="flex items-center justify-between">
+        <label for="toggle-haptics" class="cursor-pointer text-slate-300">Android Haptics</label>
+        <input id="toggle-haptics" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer" />
+      </div>
+      <div class="bg-slate-950/60 border border-white/10 rounded p-2 text-[10px] text-slate-300 space-y-0.5 leading-snug">
+        <div><strong class="text-amber-300">Left Thumb:</strong> 360° Analog Stick</div>
+        <div><strong class="text-emerald-300">Right Arc:</strong> ATK Combo · JUMP · DASH · ACT · Dual Tech</div>
+        <div><strong class="text-sky-300">Camera:</strong> Drag Screen to Orbit · Pinch to Zoom</div>
+      </div>
+      <button id="btn-reset-save" type="button" class="w-full py-1.5 ro-btn-crimson text-[11px] font-bold">Reset Save</button>
+    </div>
+  </aside>
+
+  <!-- TITLE SCREEN -->
+  <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[2px]">
+    <div class="ro-panel max-w-lg w-full max-h-[88vh] overflow-y-auto">
+      <div class="ro-titlebar px-4 py-2 flex items-center justify-between text-[10px] tracking-widest uppercase">
+        <span class="font-rpg font-bold text-amber-300">HD-2D Mobile Action RPG</span>
+        <span class="text-slate-300">Android Touch</span>
+      </div>
+      <div class="p-5 sm:p-6 text-center">
+        <h1 class="text-2xl sm:text-4xl font-rpg font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-300 to-amber-600 mb-2">
+          SKYBLOOM CHRONICLES
+        </h1>
+        <p class="text-xs text-slate-300 mb-4 leading-relaxed">
+          Octopath-style HD-2D floating diorama islands, cooperative farming &amp; boss raids, built for smooth two-thumb mobile play.
+        </p>
+        <div class="grid grid-cols-2 gap-2 text-left text-[10px] sm:text-[11px] mb-5">
+          <div class="bg-slate-950/65 border border-emerald-400/30 p-2.5 rounded">
+            <div class="font-rpg font-bold text-emerald-300 mb-0.5">Touch Controls</div>
+            <div class="text-slate-300"><strong>Left Stick</strong> Move 360°<br><strong>Right Arc</strong> ATK · JUMP · DASH · ACT</div>
+          </div>
+          <div class="bg-slate-950/65 border border-sky-400/30 p-2.5 rounded">
+            <div class="font-rpg font-bold text-sky-300 mb-0.5">Camera &amp; Partner</div>
+            <div class="text-slate-300"><strong>Drag</strong> Orbit · <strong>Pinch</strong> Zoom<br><strong>Tap Prompt</strong> Farm / Forge</div>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button id="btn-play-solo" type="button" class="flex-1 py-3 ro-btn-gold font-rpg font-extrabold text-sm tracking-wider uppercase">Play · Rowan &amp; AI Lyra</button>
+          <button id="btn-play-coop" type="button" class="sm:w-44 py-2.5 ro-btn font-rpg font-bold text-xs tracking-wider uppercase">2P Co-op / Pad</button>
+        </div>
+        <p id="save-hint" class="text-[10px] text-amber-300/90 mt-2.5 hidden">Saved chronicle detected — progress will restore automatically.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY SCREEN -->
+  <div id="victory-screen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="ro-panel max-w-sm w-full max-h-[88vh] overflow-y-auto text-center">
+      <div class="ro-titlebar px-4 py-2 text-[10px] font-rpg font-bold tracking-widest text-amber-300 uppercase">MVP Sovereign Conquered</div>
+      <div class="p-5">
+        <h2 class="text-xl font-rpg font-black text-amber-200 mb-1">Skybloom Restored</h2>
+        <p class="text-xs text-slate-300 mb-4">All three Chapter MVP Bosses have fallen and the 7-island Skybloom Archipelago is yours.</p>
+        <div class="grid grid-cols-2 gap-2.5 mb-4">
+          <div class="bg-slate-950/70 border border-white/10 rounded p-2.5"><div class="text-[9px] text-amber-300 uppercase font-bold">Foes Slain</div><div id="stat-foes" class="text-xl font-rpg font-extrabold text-rose-300">0</div></div>
+          <div class="bg-slate-950/70 border border-white/10 rounded p-2.5"><div class="text-[9px] text-amber-300 uppercase font-bold">Harvested</div><div id="stat-harvested" class="text-xl font-rpg font-extrabold text-emerald-300">0</div></div>
+        </div>
+        <button id="btn-keep-farming" type="button" class="w-full py-2 ro-btn-gold font-rpg font-extrabold text-xs uppercase">Continue Free Play</button>
+      </div>
+    </div>
+  </div>
+
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <!-- PILLAR 3: SANCTUARY TOWN BUILDER & RIVAL DRAMA MODAL -->
+  <div id="town-builder-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-amber-400/60">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-sm text-amber-200">🏗 Town Builder &amp; Rival Drama</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 mb-2.5">
+        <button type="button" data-tab="build" class="tb-tab-btn ro-btn-gold py-1.5 text-[10px] font-rpg font-bold">🏗 Town Projects</button>
+        <button type="button" data-tab="rivals" class="tb-tab-btn ro-btn py-1.5 text-[10px] font-rpg font-bold">♥ Rival Drama</button>
+      </div>
+      <div id="town-builder-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- BRANCHING JOB CLASSES & BESTIARY CODEX MODAL -->
+  <div id="jobs-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-amber-400/60">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-sm text-amber-200">👑 Adventurers' Guild · Jobs &amp; Bestiary</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 mb-2.5">
+        <button type="button" data-tab="jobs" class="job-tab-btn ro-btn-gold py-1.5 text-[10px] font-rpg font-bold">⚔ Job Classes</button>
+        <button type="button" data-tab="bestiary" class="job-tab-btn ro-btn py-1.5 text-[10px] font-rpg font-bold">📖 Bestiary &amp; Breaks</button>
+      </div>
+      <div id="jobs-modal-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- PORT AURELIA GRAND BAZAAR MODAL -->
+  <div id="city-bazaar-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-md max-h-[88vh] overflow-y-auto rounded-xl p-4 border border-amber-400/60">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-sm text-amber-200">🏛 Baron Darius · Grand Sky-Bazaar</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <p class="text-[10px] text-slate-300 mb-3">Exclusive Port Aurelia luxury goods imported from across the sky-sea.</p>
+      <div class="space-y-2 text-[10px]">
+        <div class="flex items-center justify-between bg-slate-950/80 border border-amber-400/35 rounded-lg p-2.5">
+          <div><div class="font-bold text-amber-200">📖 Grand Aurelian Tome</div><div class="text-[9px] text-slate-400">Instant +350 Party XP</div></div>
+          <button type="button" onclick="SkybloomCity.buyBazaarItem('tome')" class="px-2.5 py-1 ro-btn-gold font-bold">180Z</button>
+        </div>
+        <div class="flex items-center justify-between bg-slate-950/80 border border-cyan-400/35 rounded-lg p-2.5">
+          <div><div class="font-bold text-cyan-200">◆ Aether Shard Chest (×3)</div><div class="text-[9px] text-slate-400">3 Refined Aether Shards</div></div>
+          <button type="button" onclick="SkybloomCity.buyBazaarItem('shards')" class="px-2.5 py-1 ro-btn-gold font-bold">220Z</button>
+        </div>
+        <div class="flex items-center justify-between bg-slate-950/80 border border-rose-400/35 rounded-lg p-2.5">
+          <div><div class="font-bold text-rose-200">🌹 Velvet City Perfume</div><div class="text-[9px] text-slate-400">+25 RP with ALL 9 Villagers!</div></div>
+          <button type="button" onclick="SkybloomCity.buyBazaarItem('perfume')" class="px-2.5 py-1 ro-btn-gold font-bold">110Z</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AIRSHIP REGION TRAVEL & REGION 2: CRYSTAL DEPTHS MINES -->
+  <div id="airship-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-amber-400/60">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-sm text-amber-200">⚓ Airship Dock &amp; Multi-Region Atlas</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div id="airship-modal-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- WILLOW'S ALCHEMY CAULDRON & ARCHIPELAGO ACHIEVEMENT CODEX -->
+  <div id="codex-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-emerald-400/55">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-sm text-emerald-200">🧪 Alchemy Cauldron &amp; Codex</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 mb-2.5">
+        <button type="button" data-tab="alchemy" class="v10-tab-btn ro-btn-gold py-1.5 text-[10px] font-rpg font-bold">🧪 Alchemy Elixirs</button>
+        <button type="button" data-tab="codex" class="v10-tab-btn ro-btn py-1.5 text-[10px] font-rpg font-bold">🏆 Achievements</button>
+      </div>
+      <div id="codex-modal-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- TOWN DRAMA, RUMOR MILL & RPG TITLES MODAL -->
+  <div id="drama-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-rose-400/55">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-sm text-rose-200">🔥 Sanctuary Drama &amp; RPG Titles</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div id="drama-modal-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ENGINE 2.0 UNIFIED 5-TAB CHRONICLE MENU HUB -->
+  <div id="hub-menu-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-md max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-amber-400/55">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h2 class="font-rpg font-extrabold text-sm text-amber-200 leading-tight">✦ Skybloom Chronicle Menu</h2>
+          <div id="hub-header-stats" class="text-[10px] text-slate-300 font-mono">Lv.1 · 0Z · Day 1 · Sanctuary</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="window.SkybloomEngine && SkybloomEngine.quickSave()" class="ro-btn px-2 py-1 text-[10px] font-bold text-emerald-300 border-emerald-400/40">💾 Save</button>
+          <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+        </div>
+      </div>
+
+      <!-- 5-Tab Bar -->
+      <div class="grid grid-cols-5 gap-1 mb-2.5">
+        <button type="button" data-hub-tab="world" onclick="SkybloomEngine.selectHubTab('world')" class="hub-tab-btn ro-btn-gold py-1.5 px-1 text-[9px] font-rpg font-extrabold">🗺 World</button>
+        <button type="button" data-hub-tab="party" onclick="SkybloomEngine.selectHubTab('party')" class="hub-tab-btn ro-btn py-1.5 px-1 text-[9px] font-rpg font-bold text-slate-300">⚔ Party</button>
+        <button type="button" data-hub-tab="home" onclick="SkybloomEngine.selectHubTab('home')" class="hub-tab-btn ro-btn py-1.5 px-1 text-[9px] font-rpg font-bold text-slate-300">🌾 Home</button>
+        <button type="button" data-hub-tab="town" onclick="SkybloomEngine.selectHubTab('town')" class="hub-tab-btn ro-btn py-1.5 px-1 text-[9px] font-rpg font-bold text-slate-300">♥ Town</button>
+        <button type="button" data-hub-tab="sys" onclick="SkybloomEngine.selectHubTab('sys')" class="hub-tab-btn ro-btn py-1.5 px-1 text-[9px] font-rpg font-bold text-slate-300">⚙ Sys</button>
+      </div>
+
+      <div class="overflow-y-auto pr-0.5 flex-1">
+        <!-- TAB 1: WORLD & ENDGAME -->
+        <div data-hub-pane="world" class="hub-tab-pane grid grid-cols-2 gap-2 text-[10px] font-rpg font-bold">
+          <button type="button" onclick="SkybloomMapVFX.openWorldMap()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-cyan-400/45 text-cyan-200"><span class="text-lg">🗺️</span><span>World Atlas</span></button>
+          <button type="button" onclick="SkybloomRegions.openAirshipModal()" class="ro-btn-gold py-3 px-2 flex flex-col items-center gap-1"><span class="text-lg">⚓</span><span>Airship &amp; Mines</span></button>
+          <button type="button" onclick="SkybloomAshen.openModal()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-orange-500/45 text-orange-200"><span class="text-lg">🌋</span><span>Ashen Wastes</span></button>
+          <button type="button" onclick="SkybloomSpire.openModal()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-indigo-400/45 text-indigo-200"><span class="text-lg">🏰</span><span>Spire &amp; Raids</span></button>
+          <button id="btn-rift" type="button" class="ro-btn py-3 px-2 col-span-2 flex items-center justify-center gap-2 border-fuchsia-400/45 text-fuchsia-200"><span class="text-base">🌀</span><span>Astral Rift Dungeon</span></button>
+        </div>
+
+        <!-- TAB 2: PARTY, JOBS & GEAR -->
+        <div data-hub-pane="party" class="hub-tab-pane hidden grid grid-cols-2 gap-2 text-[10px] font-rpg font-bold">
+          <button id="btn-status" type="button" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 text-amber-100 relative"><span class="text-lg">🛡</span><span>Party Stats</span><span id="stat-dot" class="hidden absolute top-1.5 right-1.5 px-1 rounded bg-emerald-400 text-slate-950 text-[8px] font-black">3</span></button>
+          <button id="btn-skills" type="button" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 text-cyan-200 relative"><span class="text-lg">⚡</span><span>Skill Trees</span><span id="sp-dot" class="hidden absolute top-1.5 right-1.5 px-1 rounded bg-amber-400 text-slate-950 text-[8px] font-black">1</span></button>
+          <button type="button" onclick="SkybloomJobs.openModal()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-amber-400/55 text-amber-200"><span class="text-lg">👑</span><span>Jobs &amp; Bestiary</span></button>
+          <button id="btn-gear" type="button" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-purple-400/45 text-purple-200"><span class="text-lg">⚔</span><span>Gear &amp; Cards</span></button>
+          <button type="button" onclick="SkybloomMapVFX.openWardrobe()" class="ro-btn py-3 px-2 col-span-2 flex items-center justify-center gap-2 border-fuchsia-400/45 text-fuchsia-200"><span class="text-base">🎨</span><span>Wardrobe &amp; Spell VFX Studio</span></button>
+        </div>
+
+        <!-- TAB 3: HOMESTEAD, FARMING & CRAFT -->
+        <div data-hub-pane="home" class="hub-tab-pane hidden grid grid-cols-2 gap-2 text-[10px] font-rpg font-bold">
+          <button id="btn-homestead" type="button" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-emerald-400/45 text-emerald-200"><span class="text-lg">🌸</span><span>Farm &amp; Barn</span></button>
+          <button id="btn-cottage" type="button" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-amber-400/45 text-amber-200"><span class="text-lg">🏠</span><span>Cottage &amp; Pets</span></button>
+          <button id="btn-camp" type="button" class="ro-btn-gold py-3 px-2 flex flex-col items-center gap-1"><span class="text-lg">🔨</span><span>Bram Forge</span></button>
+          <button type="button" onclick="SkybloomV10.openModal()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-emerald-400/50 text-emerald-200"><span class="text-lg">🧪</span><span>Alchemy &amp; Codex</span></button>
+        </div>
+
+        <!-- TAB 4: TOWN, BONDS & DRAMA -->
+        <div data-hub-pane="town" class="hub-tab-pane hidden grid grid-cols-2 gap-2 text-[10px] font-rpg font-bold">
+          <button type="button" onclick="SkybloomSchedules.launchFromHub('relations-modal')" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-rose-400/50 text-rose-200"><span class="text-lg">♥</span><span>Bonds &amp; Romance</span></button>
+          <button type="button" onclick="SkybloomTownBuilder.openModal()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-amber-400/55 text-amber-200"><span class="text-lg">🏗</span><span>Town Builder</span></button>
+          <button type="button" onclick="SkybloomTownDrama.openDramaModal()" class="ro-btn py-3 px-2 col-span-2 flex items-center justify-center gap-2 border-rose-400/55 text-rose-200"><span class="text-base">🔥</span><span>Town Drama &amp; Titles</span></button>
+        </div>
+
+        <!-- TAB 5: CO-OP, CAMERA, GRAPHICS & SAVE -->
+        <div data-hub-pane="sys" class="hub-tab-pane hidden grid grid-cols-2 gap-2 text-[10px] font-rpg font-bold">
+          <button id="btn-coop" type="button" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-emerald-400/50 text-emerald-300"><span id="coop-live-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span><span>2P Online Co-op</span></button>
+          <button id="btn-tuner" type="button" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 text-slate-200"><span class="text-lg">⚙</span><span>Settings &amp; Audio</span></button>
+          <button type="button" onclick="SkybloomEngine.cycleCamera()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-sky-400/45 text-sky-200"><span class="text-lg">🎥</span><span>Switch Camera</span></button>
+          <button type="button" onclick="SkybloomEngine.cycleQuality()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-emerald-400/45 text-emerald-200"><span class="text-lg">⚡</span><span>Graphics Quality</span></button>
+          <button type="button" onclick="enterPhotoMode()" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 text-sky-200"><span class="text-lg">📷</span><span>Photo Mode</span></button>
+          <button type="button" onclick="closeAllModals(); window.SkybloomAppShell && SkybloomAppShell.openBackup();" class="ro-btn py-3 px-2 flex flex-col items-center gap-1 border-amber-400/40 text-amber-200"><span class="text-lg">💾</span><span>Save Export/Import</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COTTAGE INTERIOR, FURNITURE DECOR, MOUNTS & PETS MODAL -->
+  <div id="cottage-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-amber-400/55">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-sm text-amber-200">🏠 Cottage, Mounts &amp; Pets</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 mb-2.5">
+        <button type="button" data-tab="cottage" class="cot-tab-btn ro-btn-gold py-1.5 text-[10px] font-rpg font-bold">Cottage Decor</button>
+        <button type="button" data-tab="mounts" class="cot-tab-btn ro-btn py-1.5 text-[10px] font-rpg font-bold">Mounts</button>
+        <button type="button" data-tab="pets" class="cot-tab-btn ro-btn py-1.5 text-[10px] font-rpg font-bold">Pets</button>
+      </div>
+      <div id="cottage-modal-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- VILLAGERS, MATURE STORYLINES & ROMANCE MODAL -->
+  <div id="relations-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-rose-400/55">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-sm text-rose-200">♥ Villagers, Events &amp; Romance</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div id="relations-modal-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- STARDEW HOMESTEAD: BARN, ARTISAN MACHINES, VILLAGER HEARTS, COOKING & COMMUNITY BUNDLES -->
+  <div id="homestead-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] flex flex-col rounded-xl p-3.5 border border-emerald-400/55">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h2 class="font-rpg font-extrabold text-sm text-emerald-200">🌸 Skybloom Homestead &amp; Valley</h2>
+          <div id="homestead-season-line" class="text-[9px] text-amber-200/90 font-semibold mt-0.5">🌸 Spring Day 1/7</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="SkybloomLife.sleepNewDay()" class="px-2.5 py-1 ro-btn-gold text-[10px] font-rpg font-extrabold">🌙 Sleep</button>
+          <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-4 gap-1 mb-2.5">
+        <button type="button" data-tab="farm" class="home-tab-btn ro-btn-gold py-1.5 text-[9px] font-rpg font-bold">Barn &amp; Artisan</button>
+        <button type="button" data-tab="hearts" class="home-tab-btn ro-btn py-1.5 text-[9px] font-rpg font-bold">Hearts ♥</button>
+        <button type="button" data-tab="kitchen" class="home-tab-btn ro-btn py-1.5 text-[9px] font-rpg font-bold">Kitchen</button>
+        <button type="button" data-tab="bundles" class="home-tab-btn ro-btn py-1.5 text-[9px] font-rpg font-bold">Bundles</button>
+      </div>
+      <div id="homestead-modal-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ARMORY, EQUIPMENT & MONSTER CARDS MODAL -->
+  <div id="gear-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[86vh] flex flex-col rounded-xl p-3.5 border border-amber-400/50">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h2 class="font-rpg font-extrabold text-sm text-amber-200">Armory &amp; Monster Cards</h2>
+          <div id="gear-summary-bar" class="flex flex-wrap gap-2 text-[9px] text-slate-300 mt-0.5"></div>
+        </div>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 mb-2.5">
+        <button type="button" data-tab="equip" class="gear-tab-btn ro-btn-gold py-1.5 text-[10px] font-rpg font-bold">Equipped</button>
+        <button type="button" data-tab="craft" class="gear-tab-btn ro-btn py-1.5 text-[10px] font-rpg font-bold">Forge Gear</button>
+        <button type="button" data-tab="cards" class="gear-tab-btn ro-btn py-1.5 text-[10px] font-rpg font-bold">Monster Cards</button>
+      </div>
+      <div id="gear-modal-body" class="overflow-y-auto pr-1 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- THE ASTRAL RIFT (ENDLESS PROCEDURAL DUNGEON) MODAL -->
+  <div id="rift-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-md max-h-[88vh] overflow-y-auto rounded-xl p-4 border border-purple-400/60 text-center">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-base text-purple-200">✦ The Astral Rift</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-300 mb-3">Endless escalating waves atop Starfall Citadel. Every 3rd floor spawns a Rift Warden with guaranteed ◆ Shards, ● Cores, and rare Monster Card drops.</p>
+      <div class="bg-slate-950/75 border border-purple-400/30 rounded-lg p-2.5 mb-3 flex items-center justify-between text-xs">
+        <span class="text-slate-300">Deepest Floor Cleared</span>
+        <span id="rift-best-floor" class="font-rpg font-black text-amber-300">Floor 0</span>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button type="button" onclick="SkybloomRift.startRift(1)" class="w-full py-2.5 ro-btn-gold font-rpg font-extrabold text-xs uppercase">Enter Rift (Floor 1)</button>
+        <button type="button" onclick="SkybloomRift.startRift(Math.max(1, (state.bestRiftFloor || 0) + 1))" class="w-full py-2 ro-btn font-rpg font-bold text-xs text-purple-200 border-purple-400/50">Push Deepest Floor</button>
+        <button id="btn-rift-exit-modal" type="button" onclick="SkybloomRift.exitRift(); closeAllModals();" class="hidden w-full py-2 ro-btn text-xs font-bold text-rose-300">Retreat to Sanctuary</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2-PLAYER ONLINE CO-OP LOBBY MODAL -->
+  <div id="coop-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-md max-h-[88vh] overflow-y-auto rounded-xl p-4 border border-emerald-400/50">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-base text-emerald-200">2-Player Phone Co-op</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-300 mb-2">Play together on two Android phones with zero server setup! Host plays <b>Rowan</b>; Partner enters the 4-letter code to play <b>Lyra</b> live.</p>
+      <div id="coop-status-text" class="bg-slate-950/80 border border-white/10 rounded-lg p-2 text-[10px] text-amber-200 font-semibold mb-3">Solo Mode (Smart AI Lyra active)</div>
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="bg-slate-950/70 border border-amber-400/30 rounded-lg p-2.5 text-center">
+          <div class="text-[9px] text-slate-400 uppercase font-bold mb-1">Host (Rowan)</div>
+          <div id="coop-room-code-display" class="text-lg font-rpg font-black tracking-widest text-amber-300 mb-1.5">----</div>
+          <button type="button" onclick="SkybloomCoop.hostRoom()" class="w-full py-1.5 ro-btn-gold text-[10px] font-rpg font-extrabold">HOST ROOM</button>
+        </div>
+        <div class="bg-slate-950/70 border border-cyan-400/30 rounded-lg p-2.5 text-center">
+          <div class="text-[9px] text-slate-400 uppercase font-bold mb-1">Join (Lyra)</div>
+          <input id="coop-join-input" type="text" maxlength="4" placeholder="CODE" class="w-full text-center uppercase font-rpg font-bold text-sm tracking-widest bg-slate-900 border border-cyan-400/40 rounded py-1 text-cyan-200 mb-1.5" />
+          <button type="button" onclick="SkybloomCoop.joinRoom(document.getElementById('coop-join-input').value)" class="w-full py-1.5 ro-btn text-[10px] font-rpg font-extrabold text-cyan-200 border-cyan-400/50">JOIN ROOM</button>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-toggle-bgm" type="button" onclick="SkybloomMusic.toggle()" class="flex-1 py-1.5 ro-btn text-[10px] font-bold text-amber-200">BGM: ON</button>
+        <button type="button" onclick="SkybloomCoop.disconnect()" class="flex-1 py-1.5 ro-btn text-[10px] font-bold text-rose-300">Disconnect / Solo</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Region 4: The Ashen Wastes Modal (Chapters V-VII, World Bosses & Obsidian Forge) -->
+  <div id="ashen-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-md max-h-[88vh] overflow-y-auto rounded-xl p-4 border border-orange-500/60">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-base text-orange-200">🌋 The Ashen Wastes</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div id="ashen-modal-body"></div>
+    </div>
+  </div>
+
+
+  <!-- Pillar 5: Full-Screen Interactive World & Region Map Modal -->
+  <div id="world-map-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-xl p-4 border border-cyan-400/60">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-base text-cyan-200">🗺️ Skybloom World Atlas</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div id="world-map-body"></div>
+    </div>
+  </div>
+
+  <!-- Pillar 5: Custom Outfit/Armor Tints & Spell VFX Studio Modal -->
+  <div id="wardrobe-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-md max-h-[88vh] overflow-y-auto rounded-xl p-4 border border-fuchsia-400/60">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-base text-fuchsia-200">🎨 Wardrobe & Spell VFX</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div id="wardrobe-body"></div>
+    </div>
+  </div>
+
+
+  <!-- Pillar 6: 100-Floor Endless Sky Spire & 2-Player Co-op Raids Modal -->
+  <div id="spire-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm items-center justify-center p-3">
+    <div class="ro-panel w-full max-w-md max-h-[88vh] overflow-y-auto rounded-xl p-4 border border-indigo-400/60">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-rpg font-extrabold text-base text-indigo-200">🏰 Sky Spire & Co-op Raids</h2>
+        <button type="button" onclick="closeAllModals()" class="ro-btn px-2.5 py-1 text-xs font-bold">✕</button>
+      </div>
+      <div id="spire-modal-body"></div>
+    </div>
+  </div>
+  <script src="./js/skybloom-engine-v4.bundle.js?v=20.0.0"></script>
+</body>
+</html>
