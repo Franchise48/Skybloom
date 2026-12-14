@@ -1,0 +1,42 @@
+name: Auto-Deploy Skybloom Zip to GitHub Pages
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'skybloom-chronicles-android-app.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract zip to clean staging folder
+        run: |
+          rm -rf /tmp/site_out /tmp/site_raw
+          mkdir -p /tmp/site_out /tmp/site_raw
+          unzip -oq skybloom-chronicles-android-app.zip -d /tmp/site_raw
+          if [ -d /tmp/site_raw/skybloom-chronicles-android ]; then
+            cp -r /tmp/site_raw/skybloom-chronicles-android/. /tmp/site_out/
+          else
+            cp -r /tmp/site_raw/. /tmp/site_out/
+          fi
+          touch /tmp/site_out/.nojekyll
+
+      - name: Publish clean build to gh-pages branch
+        run: |
+          cd /tmp/site_out
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Auto-deploy Skybloom from zip (${GITHUB_SHA::7})"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
